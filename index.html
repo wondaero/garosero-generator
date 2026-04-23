@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>퍼즐 생성기 (최종 완성)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+  body { font-family: sans-serif; padding:20px; }
+  table { border-collapse: collapse; margin-top: 20px; }
+  td {
+    width: 35px;
+    height: 35px;
+    border: 1px solid #333;
+    text-align: center;
+    font-weight: bold;
+    font-size: 18px;
+  }
+</style>
+</head>
+<body>
+
+<h2>엑셀 업로드 → 퍼즐 생성</h2>
+
+<input type="file" id="file" />
+<button onclick="generate()">생성</button>
+
+<div id="board"></div>
+
+<script>
+let words = [];
+
+document.getElementById('file').addEventListener('change', function(e) {
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const data = new Uint8Array(evt.target.result);
+    const workbook = XLSX.read(data, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const json = XLSX.utils.sheet_to_json(sheet);
+
+    words = json.map(r => r["정답"]);
+    alert("로드 완료: " + words.length);
+  };
+  reader.readAsArrayBuffer(e.target.files[0]);
+});
+
+const SIZE = 10;
+
+function createBoard() {
+  return Array.from({ length: SIZE }, () => Array(SIZE).fill(''));
+}
+
+function place(board, word, x, y, dir) {
+  for (let i = 0; i < word.length; i++) {
+    let nx = x + (dir === 'V' ? i : 0);
+    let ny = y + (dir === 'H' ? i : 0);
+    board[nx][ny] = word[i];
+  }
+}
+
+function shuffle(arr) {
+  return [...arr].sort(() => Math.random() - 0.5);
+}
+
+// 교차용
+function evalStrict(board, word, x, y, dir) {
+  let score = 0;
+
+  for (let i = 0; i < word.length; i++) {
+    let nx = x + (dir === 'V' ? i : 0);
+    let ny = y + (dir === 'H' ? i : 0);
+
+    if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE) return null;
+
+    let cur = board[nx][ny];
+
+    if (cur && cur !== word[i]) return null;
+
+    if (cur === word[i]) {
+      score += 10;
+    } else {
+      if (dir === 'H') {
+        if (board[nx - 1]?.[ny]) return null;
+        if (board[nx + 1]?.[ny]) return null;
+      }
+      if (dir === 'V') {
+        if (board[nx]?.[ny - 1]) return null;
+        if (board[nx]?.[ny + 1]) return null;
+      }
+    }
+  }
+
+  if (dir === 'H') {
+    if (board[x]?.[y - 1]) return null;
+    if (board[x]?.[y + word.length]) return null;
+  }
+  if (dir === 'V') {
+    if (board[x - 1]?.[y]) return null;
+    if (board[x + word.length]?.[y]) return null;
+  }
+
+  return score > 0 ? score : null;
+}
+
+// 채우기용
+function evalLoose(board, word, x, y, dir) {
+  for (let i = 0; i < word.length; i++) {
+    let nx = x + (dir === 'V' ? i : 0);
+    let ny = y + (dir === 'H' ? i : 0);
+
+    if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE) return null;
+
+    let cur = board[nx][ny];
+
+    if (cur && cur !== word[i]) return null;
+
+    if (!cur) {
+      if (dir === 'H') {
+        if (board[nx - 1]?.[ny]) return null;
+        if (board[nx + 1]?.[ny]) return null;
+      }
+      if (dir === 'V') {
+        if (board[nx]?.[ny - 1]) return null;
+        if (board[nx]?.[ny + 1]) return null;
+      }
+    }
+  }
+
+  if (dir === 'H') {
+    if (board[x]?.[y - 1]) return null;
+    if (board[x]?.[y + word.length]) return null;
+  }
+  if (dir === 'V') {
+    if (board[x - 1]?.[y]) return null;
+    if (board[x + word.length]?.[y]) return null;
+  }
+
+  return 0;
+}
+
+// ⭐ 교차 배치 (여러 후보 중 랜덤)
+function placeStrict(board, word) {
+  let candidates = [];
+
+  for (let x = 0; x < SIZE; x++) {
+    for (let y = 0; y < SIZE; y++) {
+      for (let d of ['H','V']) {
+        let s = evalStrict(board, word, x, y, d);
+        if (s !== null) {
+          candidates.push({ x, y, d, s });
+        }
+      }
+    }
+  }
+
+  if (candidates.length === 0) return false;
+
+  candidates.sort((a,b) => b.s - a.s);
+
+  let pick = candidates[Math.floor(Math.random() * Math.min(5, candidates.length))];
+
+  place(board, word, pick.x, pick.y, pick.d);
+  return true;
+}
+
+// 채우기
+function placeLoose(board, word) {
+  let tries = [];
+
+  for (let x = 0; x < SIZE; x++) {
+    for (let y = 0; y < SIZE; y++) {
+      for (let d of ['H','V']) {
+        if (evalLoose(board, word, x, y, d) !== null) {
+          tries.push({x,y,d});
+        }
+      }
+    }
+  }
+
+  if (tries.length === 0) return false;
+
+  let pick = tries[Math.floor(Math.random() * tries.length)];
+  place(board, word, pick.x, pick.y, pick.d);
+  return true;
+}
+
+// 점수
+function countScore(board) {
+  return board.flat().filter(Boolean).length;
+}
+
+// 1회 생성
+function buildOnce() {
+  let board = createBoard();
+
+  let list = words
+    .filter(w => w.length >= 2 && w.length <= 10);
+
+  list = shuffle(list).sort((a,b) => b.length - a.length);
+
+  let rest = [];
+
+  list.forEach(w => {
+    if (!placeStrict(board, w)) rest.push(w);
+  });
+
+  rest = shuffle(rest);
+  rest.forEach(w => placeLoose(board, w));
+
+  return board;
+}
+
+// ⭐ 여러번 생성 후 베스트 선택
+function generate() {
+
+  let bestBoard = null;
+  let bestScore = -1;
+
+  for (let i = 0; i < 15; i++) { // 시도 횟수
+
+    let board = buildOnce();
+    let score = countScore(board);
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestBoard = board;
+    }
+  }
+
+  render(bestBoard);
+}
+
+function render(board) {
+  let html = "<table>";
+  board.forEach(r => {
+    html += "<tr>";
+    r.forEach(c => html += `<td>${c || ""}</td>`);
+    html += "</tr>";
+  });
+  html += "</table>";
+
+  document.getElementById("board").innerHTML = html;
+}
+</script>
+
+</body>
+</html>
