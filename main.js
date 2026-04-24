@@ -1,4 +1,6 @@
 const TRIES = 15;
+const LS_KEY = 'crossword_words';
+const LS_MAX = 5 * 1024 * 1024;
 
 let words = [];
 
@@ -11,6 +13,54 @@ let gUserBoard = new Map();
 let gCurrentClue = null;
 let gActiveCells = new Set();
 let gPendingCrossing = null;
+
+// ─── LocalStorage 저장/로드 ──────────────────────────────────────────────────
+
+function getLSSize() {
+  let total = 0;
+  for (const key of Object.keys(localStorage))
+    total += (key.length + localStorage[key].length) * 2;
+  return total;
+}
+
+function updateStorageBar() {
+  const used = getLSSize();
+  const pct = Math.min(100, (used / LS_MAX) * 100);
+  const kb = (used / 1024).toFixed(1);
+  const hasData = localStorage.getItem(LS_KEY) !== null;
+  document.getElementById('storage-label').textContent =
+    hasData ? `저장됨: ${kb} KB / 5 MB` : '저장된 데이터 없음';
+  document.getElementById('storage-bar-fill').style.width = pct + '%';
+  document.getElementById('storage-bar-fill').style.background = pct > 80 ? '#ff6b6b' : '#4a9eff';
+}
+
+function saveWords() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(words));
+  } catch (e) {
+    alert('LocalStorage 용량이 부족합니다.');
+  }
+  updateStorageBar();
+}
+
+function loadSavedWords() {
+  const saved = localStorage.getItem(LS_KEY);
+  if (saved) {
+    words = JSON.parse(saved);
+    document.getElementById('status').textContent = `저장된 데이터 로드: ${words.length}개`;
+  }
+  updateStorageBar();
+}
+
+function clearStorage() {
+  if (!confirm('저장된 단어 데이터를 삭제할까요?')) return;
+  localStorage.removeItem(LS_KEY);
+  words = [];
+  document.getElementById('status').textContent = '저장된 데이터를 삭제했습니다.';
+  updateStorageBar();
+}
+
+document.addEventListener('DOMContentLoaded', loadSavedWords);
 
 // ─── 엑셀 로드 ───────────────────────────────────────────────────────────────
 
@@ -25,9 +75,22 @@ document.getElementById('file').addEventListener('change', function(e) {
       .map(r => ({ answer: String(r['정답'] ?? ''), hint: String(r['문제'] ?? '') }))
       .filter(r => r.answer);
     document.getElementById('status').textContent = `로드 완료: ${words.length}개`;
+    saveWords();
   };
   reader.readAsArrayBuffer(e.target.files[0]);
 });
+
+function downloadTemplate() {
+  const sample = [
+    { 정답: '사과', 문제: '빨갛고 달콤한 과일' },
+    { 정답: '바나나', 문제: '원숭이가 좋아하는 노란 과일' },
+    { 정답: '포도', 문제: '보라색 알갱이가 송이로 달린 과일' },
+  ];
+  const ws = XLSX.utils.json_to_sheet(sample, { header: ['정답', '문제'] });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+  XLSX.writeFile(wb, '퍼즐_단어_양식.xlsx');
+}
 
 function getSize() {
   return Math.max(5, Math.min(25, parseInt(document.getElementById('sizeInput').value) || 10));

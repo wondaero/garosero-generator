@@ -14,8 +14,16 @@
   <input type="file" id="file" />
   <label>보드 크기: <input type="number" id="sizeInput" value="10" min="5" max="25" /> × (정사각형)</label>
   <button onclick="startGenerate()">생성</button>
+  <button onclick="downloadTemplate()">엑셀 양식 다운로드</button>
 </div>
 
+<div id="storage-bar-wrap">
+  <span id="storage-label">저장된 데이터 없음</span>
+  <div id="storage-bar-bg">
+    <div id="storage-bar-fill"></div>
+  </div>
+  <button id="btn-clear-storage" onclick="clearStorage()">삭제</button>
+</div>
 <div id="status"></div>
 <div id="board"></div>
 <div id="clues"></div>
