@@ -125,6 +125,7 @@ function startGenerate() {
       renderBoard();
       renderClues();
       statusEl.textContent = `완료 (채워진 칸: ${score} / ${SIZE * SIZE}, 단어: ${placed.length}개)`;
+      document.getElementById('btn-print-preview').style.display = '';
     }
   };
 
@@ -340,6 +341,73 @@ function previewClue(num, dir) {
   clearDirPreview();
   const item = gPlaced.find(p => gNumMap.get(`${p.x},${p.y}`) === num && p.dir === dir);
   if (item) previewWordCells(item);
+}
+
+// ─── 인쇄 미리보기 ───────────────────────────────────────────────────────────
+
+function buildPrintBoard() {
+  const cellSize = Math.min(36, Math.floor(680 / gSize));
+  const numSize = Math.max(6, Math.floor(cellSize * 0.28));
+
+  let html = '<table style="border-collapse:collapse;margin-bottom:20px">';
+  for (let x = 0; x < gSize; x++) {
+    html += '<tr>';
+    for (let y = 0; y < gSize; y++) {
+      const key = `${x},${y}`;
+      if (!gWordCells.has(key)) {
+        html += `<td style="width:${cellSize}px;height:${cellSize}px;background:#000;border:1px solid #000;box-sizing:border-box"></td>`;
+        continue;
+      }
+      const num = gNumMap.get(key);
+      const numSpan = num
+        ? `<span style="position:absolute;top:1px;left:2px;font-size:${numSize}px;font-weight:normal;color:#333;line-height:1">${num}</span>`
+        : '';
+      html += `<td style="position:relative;width:${cellSize}px;height:${cellSize}px;border:1px solid #888;text-align:center;vertical-align:middle;box-sizing:border-box;background:#fff">${numSpan}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</table>';
+  return html;
+}
+
+function buildPrintClues() {
+  const horizontal = [], vertical = [];
+  for (const p of gPlaced) {
+    const num = gNumMap.get(`${p.x},${p.y}`);
+    if (p.dir === 'H') horizontal.push({ num, ...p });
+    else vertical.push({ num, ...p });
+  }
+  horizontal.sort((a, b) => a.num - b.num);
+  vertical.sort((a, b) => a.num - b.num);
+
+  const itemsHTML = list => list.map(({ num, hint, answer }) =>
+    `<div style="font-size:12px;margin:3px 0;display:flex;gap:6px">
+      <b style="min-width:24px;text-align:right;flex-shrink:0">${num}.</b>
+      <span>${hint || `(${answer.length}칸)`}</span>
+    </div>`
+  ).join('');
+
+  return `
+    <div style="display:flex;gap:40px;flex-wrap:wrap">
+      <div>
+        <h3 style="margin:0 0 8px;font-size:13px;border-bottom:2px solid #333;padding-bottom:3px">가로 문제</h3>
+        ${itemsHTML(horizontal)}
+      </div>
+      <div>
+        <h3 style="margin:0 0 8px;font-size:13px;border-bottom:2px solid #333;padding-bottom:3px">세로 문제</h3>
+        ${itemsHTML(vertical)}
+      </div>
+    </div>`;
+}
+
+function openPrintPreview() {
+  document.getElementById('print-board-wrap').innerHTML = buildPrintBoard();
+  document.getElementById('print-clues-wrap').innerHTML = buildPrintClues();
+  document.getElementById('print-overlay').classList.add('open');
+}
+
+function closePrintPreview() {
+  document.getElementById('print-overlay').classList.remove('open');
 }
 
 // ─── 보드 호버 → 문제 하이라이트 ────────────────────────────────────────────

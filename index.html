@@ -15,6 +15,7 @@
   <label>보드 크기: <input type="number" id="sizeInput" value="10" min="5" max="25" /> × (정사각형)</label>
   <button onclick="startGenerate()">생성</button>
   <button onclick="downloadTemplate()">엑셀 양식 다운로드</button>
+  <button id="btn-print-preview" onclick="openPrintPreview()" style="display:none">인쇄 미리보기</button>
 </div>
 
 <div id="storage-bar-wrap">
@@ -50,6 +51,18 @@
       <button id="btn-confirm" onclick="confirmAnswer()">확인</button>
       <button id="btn-cancel" onclick="closePopup()">취소</button>
     </div>
+  </div>
+</div>
+
+<!-- 인쇄 미리보기 -->
+<div id="print-overlay">
+  <div id="print-toolbar">
+    <button onclick="window.print()">인쇄</button>
+    <button onclick="closePrintPreview()">닫기</button>
+  </div>
+  <div id="print-page">
+    <div id="print-board-wrap"></div>
+    <div id="print-clues-wrap"></div>
   </div>
 </div>
 

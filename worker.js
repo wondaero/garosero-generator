@@ -159,12 +159,29 @@ function buildOnce(wordList, SIZE) {
   const placed = [];
   const tracker = createFreeTracker(SIZE);
   const total = SIZE * SIZE;
-  const loosePending = [];
+  let loosePending = [];
   for (const item of wordList) {
     if (filledRef.count / total >= MAX_FILL) break;
     if (charMap.size === 0) placeFirst(board, SIZE, charMap, filledRef, placed, tracker, item);
     else if (!placeStrict(board, SIZE, charMap, filledRef, placed, tracker, item)) loosePending.push(item);
   }
+  // 연쇄 교차: 교차 성공이 하나라도 있으면 재순회 (새로 생긴 글자로 이전 실패 단어가 교차 가능해질 수 있음)
+  let changed = true;
+  while (changed && loosePending.length > 0) {
+    changed = false;
+    const next = [];
+    for (const item of loosePending) {
+      if (filledRef.count / total >= MAX_FILL) break;
+      if (placeStrict(board, SIZE, charMap, filledRef, placed, tracker, item)) {
+        changed = true;
+      } else {
+        next.push(item);
+      }
+    }
+    loosePending = next;
+  }
+
+  // 끝까지 교차 불가한 단어만 빈칸에 배치
   for (const item of loosePending) {
     if (filledRef.count / total >= MAX_FILL) break;
     placeLoose(board, SIZE, charMap, filledRef, placed, tracker, item);

@@ -136,6 +136,68 @@ td.dir-preview { background: #ffe58f !important; }
 #btn-cancel         { background: #eee; color: #333; }
 #btn-cancel:hover   { background: #ddd; }
 
+/* 인쇄 미리보기 */
+#print-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: #555;
+  z-index: 200;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: 20px 0 40px;
+}
+#print-overlay.open { display: flex; }
+#print-toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-shrink: 0;
+}
+#print-toolbar button {
+  padding: 8px 24px;
+  font-size: 14px;
+  font-weight: bold;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#print-toolbar button:first-child { background: #222; color: #fff; }
+#print-toolbar button:first-child:hover { background: #444; }
+#print-toolbar button:last-child { background: #eee; color: #333; }
+#print-toolbar button:last-child:hover { background: #ddd; }
+#print-page {
+  background: #fff;
+  width: 794px;
+  min-height: 1123px;
+  padding: 57px;
+  box-sizing: border-box;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+  flex-shrink: 0;
+}
+
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body > *:not(#print-overlay) { display: none !important; }
+  #print-overlay {
+    display: block !important;
+    position: static;
+    background: none;
+    padding: 0;
+    overflow: visible;
+  }
+  #print-toolbar { display: none !important; }
+  #print-page {
+    width: 100%;
+    min-height: auto;
+    padding: 0;
+    box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
 /* 방향 선택 팝업 */
 #dir-overlay {
   display: none;
